@@ -6,6 +6,9 @@ import SignupPage from "../pages/SignupPage";
 import ChatPage from "../pages/ChatPage";
 import AnalyticsPage from "../pages/AnalyticsPage";
 import SettingsPage from "../pages/SettingsPage";
+import RuntimeIntelligence from "../pages/RuntimeIntelligence";
+
+
 
 function AppRoutes() {
   return (
@@ -22,6 +25,9 @@ function AppRoutes() {
         <Route path="/chat" element={<ChatPage />} />
 
         <Route path="/analytics" element={<AnalyticsPage />} />
+
+        <Route path="/runtime" element={<RuntimeIntelligence />} />
+
         <Route path="/settings" element={<SettingsPage />} />
 
       </Routes>
