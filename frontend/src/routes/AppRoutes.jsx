@@ -7,26 +7,71 @@ import ChatPage from "../pages/ChatPage";
 import AnalyticsPage from "../pages/AnalyticsPage";
 import SettingsPage from "../pages/SettingsPage";
 
+import ProtectedRoute from "../components/layout/ProtectedRoute";
+
+
 function AppRoutes() {
+
   return (
+
     <BrowserRouter>
 
       <Routes>
 
-        <Route path="/" element={<LandingPage />} />
+        {/* PUBLIC ROUTES */}
+        <Route
+          path="/"
+          element={<LandingPage />}
+        />
 
-        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/login"
+          element={<LoginPage />}
+        />
 
-        <Route path="/signup" element={<SignupPage />} />
+        <Route
+          path="/signup"
+          element={<SignupPage />}
+        />
 
-        <Route path="/chat" element={<ChatPage />} />
 
-        <Route path="/analytics" element={<AnalyticsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+
+        {/* PROTECTED ROUTES */}
+        <Route
+          path="/chat"
+          element={
+            <ProtectedRoute>
+              <ChatPage />
+            </ProtectedRoute>
+          }
+        />
+
+
+
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute>
+              <AnalyticsPage />
+            </ProtectedRoute>
+          }
+        />
+
+
+
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
 
       </Routes>
 
     </BrowserRouter>
+
   );
 }
 

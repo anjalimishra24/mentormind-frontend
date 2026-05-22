@@ -1,316 +1,536 @@
-import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+
+import {
+  useState,
+  useEffect,
+  useRef,
+} from "react";
+
 import toast from "react-hot-toast";
 
 import Sidebar from "../components/layout/Sidebar";
+
 import TypingLoader from "../components/chat/TypingLoader";
 
+import {
+  sendMessageToAI,
+  getSingleChat,
+  uploadResume,
+} from "../services/chatService";
+
+import {
+  useSearchParams,
+} from "react-router-dom";
 
 function ChatPage() {
 
-  const [messages, setMessages] = useState([
-    {
-      sender: "ai",
-      text: "Welcome back Anjali 👋 Ready for your next learning session?",
-    },
-  ]);
+  // ================= STATES =================
 
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] =
+    useState([
+      {
+        sender: "ai",
+        text:
+          "Welcome back are you Ready for your next learning session?",
+      },
+    ]);
 
-  const [mode, setMode] = useState("Career Mode");
+  const [input, setInput] =
+    useState("");
 
-  // ================= SEND =================
+  const [loading, setLoading] =
+    useState(false);
 
-  const sendMessage = () => {
+  const [mode, setMode] =
+    useState("Career Mode");
+
+  const [chatId, setChatId] =
+    useState(null);
+
+  const [code, setCode] =
+    useState("");
+
+  const [
+    showCodeEditor,
+    setShowCodeEditor,
+  ] = useState(false);
+
+  const recognitionRef =
+    useRef(null);
+
+  const bottomRef =
+    useRef(null);
+
+  const [searchParams] =
+    useSearchParams();
+
+  const selectedChatId =
+    searchParams.get("id");
+
+  // ================= LOAD CHAT =================
+
+  useEffect(() => {
+
+    if (selectedChatId) {
+
+      loadChat();
+
+    }
+
+  }, [selectedChatId]);
+
+  // ================= AUTO SCROLL =================
+
+  useEffect(() => {
+
+    bottomRef.current?.scrollIntoView({
+      behavior: "smooth",
+    });
+
+  }, [messages]);
+
+  // ================= MODE =================
+
+  useEffect(() => {
+
+    if (
+      mode === "Coding Mode"
+    ) {
+
+      setShowCodeEditor(true);
+
+    } else {
+
+      setShowCodeEditor(false);
+
+    }
+
+  }, [mode]);
+
+  // ================= LOAD OLD CHAT =================
+
+  const loadChat = async () => {
+
+    try {
+
+      const data =
+        await getSingleChat(
+          selectedChatId
+        );
+
+      setChatId(data._id);
+
+      setMessages(data.messages);
+
+    } catch (error) {
+
+      console.log(error);
+
+    }
+
+  };
+
+  // ================= VOICE INPUT =================
+
+  const startListening = () => {
+
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+
+      alert(
+        "Speech Recognition not supported"
+      );
+
+      return;
+
+    }
+
+    const recognition =
+      new SpeechRecognition();
+
+    recognition.lang = "en-US";
+
+    recognition.continuous = false;
+
+    recognition.interimResults = true;
+
+    recognition.onresult = (
+      event
+    ) => {
+
+      const transcript =
+        event.results[
+          event.results.length - 1
+        ][0].transcript;
+
+      setInput(transcript);
+
+    };
+
+    recognition.start();
+
+    recognitionRef.current =
+      recognition;
+
+  };
+
+  // ================= SEND MESSAGE =================
+
+  const sendMessage = async () => {
 
     if (!input.trim()) return;
 
+    const cleanInput = input;
+
     const userMessage = {
       sender: "user",
-      text: input,
+      text: cleanInput,
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages((prev) => [
+      ...prev,
+      userMessage,
+    ]);
 
     setInput("");
 
     setLoading(true);
 
-    setTimeout(() => {
+    try {
 
-      let response = "";
+      const finalPrompt = `
+Mode: ${mode}
 
-      switch (mode) {
+User Question:
+${cleanInput}
 
-        case "Viva Mode":
-          response =
-            "This looks like an important viva topic. Let's revise the core concepts and possible viva questions.";
-          break;
+Code:
+${code}
+`;
 
-        case "Coding Mode":
-          response =
-            "Let's solve this step-by-step with optimized coding logic and interview approach.";
-          break;
+      const data =
+        await sendMessageToAI(
+          finalPrompt,
+          chatId
+        );
 
-        case "HR Mode":
-          response =
-            "Here’s a professional HR-style answer with confidence and communication tips.";
-          break;
+      if (
+        !chatId &&
+        data.chatId
+      ) {
 
-        default:
-          response =
-            "This is a strong interview topic. Let's prepare a professional answer together.";
+        setChatId(
+          data.chatId
+        );
 
       }
 
       const aiMessage = {
         sender: "ai",
-        text: response,
+        text: data.reply,
       };
 
-      setMessages((prev) => [...prev, aiMessage]);
+      setMessages((prev) => [
+        ...prev,
+        aiMessage,
+      ]);
 
-      setLoading(false);
-
-    }, 1200);
-
-  };
-
-  // ================= FILE =================
-
-  const handleFileUpload = (e) => {
-
-    const file = e.target.files[0];
-
-    if (!file) return;
-
-    toast.success(`${file.name} uploaded`);
-
-    const aiMessage = {
-      sender: "ai",
-      text: `${file.name} uploaded successfully.`,
-    };
-
-    setMessages((prev) => [...prev, aiMessage]);
-
-  };
-
-const handleSuggestedQuestion = (question) => {
-
-  setInput(question);
-
-  setTimeout(() => {
-
-    const userMessage = {
-      sender: "user",
-      text: question,
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-
-    setLoading(true);
-
-    setTimeout(() => {
+    } catch (error) {
 
       const aiMessage = {
         sender: "ai",
-        text: `Let's start preparing for "${question}" 🚀`,
+        text:
+          error.response?.data
+            ?.message ||
+          "AI failed to respond",
       };
 
-      setMessages((prev) => [...prev, aiMessage]);
+      setMessages((prev) => [
+        ...prev,
+        aiMessage,
+      ]);
 
-      setLoading(false);
+    }
 
-    }, 1200);
+    setLoading(false);
 
-  }, 100);
-};
+  };
+
+  // ================= RESUME UPLOAD =================
+
+  const handleFileUpload =
+    async (e) => {
+
+      const file =
+        e.target.files[0];
+
+      if (!file) return;
+
+      toast.loading(
+        "Analyzing Resume..."
+      );
+
+      try {
+
+        const data =
+          await uploadResume(
+            file
+          );
+
+        toast.dismiss();
+
+        toast.success(
+          "Resume analyzed successfully"
+        );
+
+        const aiMessage = {
+          sender: "ai",
+          text: data.response,
+        };
+
+        setMessages((prev) => [
+          ...prev,
+          aiMessage,
+        ]);
+
+      } catch (error) {
+
+        toast.dismiss();
+
+        toast.error(
+          "Resume analysis failed"
+        );
+
+        console.log(error);
+
+      }
+
+    };
+
+  // ================= MOCK INTERVIEW =================
+
+  const startMockInterview =
+    () => {
+
+      const aiMessage = {
+        sender: "ai",
+        text:
+`# 🎤 Mock Interview Started
+
+## Question 1
+
+Tell me about yourself and your technical background.`,
+      };
+
+      setMessages((prev) => [
+        ...prev,
+        aiMessage,
+      ]);
+
+    };
+
+  // ================= UI =================
 
   return (
 
-    <div className="relative flex h-screen overflow-hidden bg-[#020617]">
+    <div className="h-screen w-full flex bg-[#020617] overflow-hidden">
 
-      {/* BACKGROUND */}
+      {/* SIDEBAR */}
 
-      <div className="absolute inset-0 bg-gradient-to-br from-[#050816] via-[#020617] to-black" />
+      <Sidebar />
 
-      {/* GLOWS */}
+      {/* RIGHT */}
 
-      <div className="absolute top-[-180px] left-[-180px] w-[420px] h-[420px] bg-violet-700 opacity-20 blur-[140px] rounded-full" />
+      <div className="flex-1 flex flex-col overflow-hidden min-h-0">
 
-      <div className="absolute bottom-[-200px] right-[-120px] w-[400px] h-[400px] bg-blue-700 opacity-10 blur-[140px] rounded-full" />
+        {/* HEADER */}
 
-      {/* PLANET */}
+        <div className="h-20 border-b border-white/10 flex items-center justify-between px-6 lg:px-8 bg-black/10 backdrop-blur-xl shrink-0">
 
-      <div className="absolute top-16 right-10 w-24 h-24 rounded-full bg-gradient-to-br from-slate-100 via-violet-300 to-slate-900 opacity-40 blur-sm shadow-[0_0_80px_rgba(255,255,255,0.15)]" />
+          <div>
 
-      {/* STARS */}
+            <h1 className="text-2xl lg:text-3xl font-bold text-white">
+              AI Learning Workspace
+            </h1>
 
-      <div className="absolute top-24 left-24 w-2 h-2 bg-white rounded-full shadow-[0_0_15px_white]" />
+            <p className="text-slate-400 text-sm mt-1">
+              Adaptive Viva, HR & Interview Intelligence
+            </p>
 
-      <div className="absolute top-52 left-[45%] w-1.5 h-1.5 bg-violet-300 rounded-full shadow-[0_0_10px_violet]" />
+          </div>
 
-      <div className="absolute bottom-24 right-20 w-2 h-2 bg-white rounded-full shadow-[0_0_15px_white]" />
+          <div className="hidden md:flex bg-violet-600/20 text-violet-300 px-4 py-2 rounded-xl border border-violet-500/20 text-sm">
+            AI Active
+          </div>
 
-      {/* MAIN */}
+        </div>
 
-      <div className="relative z-10 flex w-full">
+        {/* TOP */}
 
-        <Sidebar />
+        <div className="px-6 lg:px-8 py-5 border-b border-white/10 shrink-0">
 
-        {/* CONTENT */}
-
-        <div className="flex-1 flex flex-col overflow-hidden">
-
-          {/* HEADER */}
-
-          <div className="h-20 border-b border-white/10 flex items-center justify-between px-6 lg:px-8 bg-black/10 backdrop-blur-xl">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
 
             <div>
 
-              <h1 className="text-2xl lg:text-3xl font-bold text-white">
-                AI Learning Workspace
-              </h1>
+              <h2 className="text-xl font-semibold text-white">
+                Workspace Mode
+              </h2>
 
               <p className="text-slate-400 text-sm mt-1">
-                Adaptive Viva, HR & Interview Intelligence
+                Choose your preparation category
               </p>
 
             </div>
 
-            <div className="hidden md:flex bg-violet-600/20 text-violet-300 px-4 py-2 rounded-xl border border-violet-500/20 text-sm">
-              AI Active
-            </div>
-
-          </div>
-
-          {/* TOP SECTION */}
-
-          <div className="px-6 lg:px-8 pt-5">
-
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-
-              <div>
-
-                <h2 className="text-xl font-semibold text-white">
-                  Workspace Mode
-                </h2>
-
-                <p className="text-slate-400 text-sm mt-1">
-                  Choose your preparation category
-                </p>
-
-              </div>
+            <div className="flex gap-3 flex-wrap">
 
               <select
                 value={mode}
                 onChange={(e) => {
-                  setMode(e.target.value);
-                  toast.success(`${e.target.value} Activated`);
+
+                  setMode(
+                    e.target.value
+                  );
+
+                  toast.success(
+                    `${e.target.value} Activated`
+                  );
+
                 }}
-                className="bg-white/5 border border-white/10 text-white px-4 py-3 rounded-xl outline-none text-sm backdrop-blur-xl"
-              >
+  className="bg-[#111827] border border-white/10 text-white px-4 py-3 rounded-xl outline-none text-sm appearance-none"              >
 
-                <option value="Viva Mode" className="bg-[#0f172a]">
-                  🎓 Viva Preparation
-                </option>
+               <option value="Career Mode">
+  💼 Career Interview
+</option>
 
-                <option value="Career Mode" className="bg-[#0f172a]">
-                  💼 Career Interview
-                </option>
+<option value="Viva Mode">
+  🎓 Viva Preparation
+</option>
 
-                <option value="Coding Mode" className="bg-[#0f172a]">
-                  💻 Coding Practice
-                </option>
+<option value="Coding Mode">
+  💻 Coding Practice
+</option>
 
-                <option value="HR Mode" className="bg-[#0f172a]">
-                  🗣️ HR Mock Round
-                </option>
-
+<option value="HR Mode">
+  🗣️ HR Mock Round
+</option>
               </select>
 
-            </div>
-
-            {/* MODE CARD */}
-
-            <div className="mt-4 bg-white/5 border border-white/10 rounded-2xl p-5 backdrop-blur-xl">
-
-              <h3 className="text-lg font-semibold text-white">
-                {mode}
-              </h3>
-
-              <p className="text-slate-400 text-sm mt-2">
-
-                {mode === "Viva Mode"
-                  ? "Upload syllabus and prepare for practical viva questions."
-                  : mode === "Career Mode"
-                  ? "Practice resume interviews and communication skills."
-                  : mode === "Coding Mode"
-                  ? "Solve DSA and coding interview questions."
-                  : "Practice confidence and HR communication skills."}
-
-              </p>
+              <button
+                onClick={
+                  startMockInterview
+                }
+                className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-3 rounded-xl text-sm"
+              >
+                🎤 Start Mock Interview
+              </button>
 
             </div>
 
           </div>
-
-          {/* CHAT */}
-
-<div className="flex-1 overflow-y-auto px-6 lg:px-8 py-6 space-y-6">
-
-  {messages.map((msg, index) => (
-
-    <div
-      key={index}
-      className={`flex ${
-        msg.sender === "user"
-          ? "justify-end"
-          : "justify-start"
-      }`}
-    >
-
-      <div className="max-w-[85%] lg:max-w-[60%] flex gap-3">
-
-        {msg.sender === "ai" && (
-
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-[0_0_20px_rgba(139,92,246,0.45)]">
-
-            AI
-
-          </div>
-
-        )}
-
-        <div
-          className={`px-5 py-4 rounded-2xl text-sm leading-relaxed ${
-            msg.sender === "user"
-              ? "bg-gradient-to-r from-violet-600 to-purple-500 text-white"
-              : "bg-white/5 border border-white/10 text-slate-200 backdrop-blur-xl"
-          }`}
-        >
-
-          {msg.text}
 
         </div>
 
-      </div>
+        {/* CHAT */}
 
-    </div>
+        <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-6 space-y-6 min-h-0">
 
-  ))}
+          {messages.map(
+            (msg, index) => (
 
-  {/* TYPING */}
+              <div
+                key={index}
+                className={`flex ${
+                  msg.sender ===
+                  "user"
+                    ? "justify-end"
+                    : "justify-start"
+                }`}
+              >
 
-  {loading && <TypingLoader />}
+                <div className="max-w-[85%] lg:max-w-[60%] flex gap-3">
 
-</div>
+                  {msg.sender ===
+                    "ai" && (
 
-          {/* INPUT */}
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center text-white font-bold text-sm shrink-0">
+                      AI
+                    </div>
 
-          <div className="p-4 lg:p-5 border-t border-white/10 bg-black/10 backdrop-blur-xl">
+                  )}
 
-            <div className="max-w-4xl mx-auto bg-white/5 border border-white/10 rounded-2xl px-3 py-3 flex items-center gap-3 backdrop-blur-xl">
+                  <div
+                    className={`px-5 py-4 rounded-2xl text-sm leading-relaxed overflow-x-auto ${
+                      msg.sender ===
+                      "user"
+                        ? "bg-gradient-to-r from-violet-600 to-purple-500 text-white"
+                        : "bg-white/5 border border-white/10 text-slate-200"
+                    }`}
+                  >
+
+                    {msg.sender ===
+                    "ai" ? (
+
+                      <div className="prose prose-invert max-w-none">
+
+                        <ReactMarkdown>
+                          {msg.text}
+                        </ReactMarkdown>
+
+                      </div>
+
+                    ) : (
+
+                      msg.text
+
+                    )}
+
+                  </div>
+
+                </div>
+
+              </div>
+
+            )
+          )}
+
+          {loading &&
+            <TypingLoader />}
+
+          <div ref={bottomRef} />
+
+        </div>
+
+        {/* INPUT */}
+
+        <div className="p-4 lg:p-5 border-t border-white/10 bg-black/10 backdrop-blur-xl shrink-0">
+
+          <div className="max-w-4xl mx-auto">
+
+            {/* CODE */}
+
+            {showCodeEditor && (
+
+              <textarea
+                value={code}
+                onChange={(e) =>
+                  setCode(
+                    e.target.value
+                  )
+                }
+                placeholder="Write your code here..."
+                className="w-full h-56 bg-[#0B1120] border border-white/10 rounded-2xl p-4 text-white outline-none resize-none font-mono text-sm mb-4"
+              />
+
+            )}
+
+            {/* INPUT BOX */}
+
+            <div className="bg-white/5 border border-white/10 rounded-2xl px-3 py-3 flex items-center gap-3">
 
               {/* FILE */}
 
@@ -318,16 +538,16 @@ const handleSuggestedQuestion = (question) => {
                 type="file"
                 id="fileUpload"
                 className="hidden"
-                onChange={handleFileUpload}
+                onChange={
+                  handleFileUpload
+                }
               />
 
               <label
                 htmlFor="fileUpload"
-                className="w-11 h-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-300 cursor-pointer transition shrink-0"
+                className="w-11 h-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-300 cursor-pointer"
               >
-
                 📎
-
               </label>
 
               {/* INPUT */}
@@ -337,10 +557,16 @@ const handleSuggestedQuestion = (question) => {
                 placeholder="Ask anything..."
                 className="flex-1 bg-transparent outline-none text-white placeholder:text-slate-500 text-sm"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) =>
+                  setInput(
+                    e.target.value
+                  )
+                }
                 onKeyDown={(e) => {
 
-                  if (e.key === "Enter") {
+                  if (
+                    e.key === "Enter"
+                  ) {
 
                     sendMessage();
 
@@ -349,15 +575,26 @@ const handleSuggestedQuestion = (question) => {
                 }}
               />
 
+              {/* MIC */}
+
+              <button
+                onClick={
+                  startListening
+                }
+                className="px-4 py-2 rounded-xl bg-purple-600 text-white"
+              >
+                🎤
+              </button>
+
               {/* SEND */}
 
               <button
-                onClick={sendMessage}
-                className="bg-gradient-to-r from-violet-600 to-purple-500 hover:opacity-90 transition px-5 py-2.5 rounded-xl text-white text-sm shadow-[0_0_20px_rgba(139,92,246,0.35)]"
+                onClick={
+                  sendMessage
+                }
+                className="bg-gradient-to-r from-violet-600 to-purple-500 hover:opacity-90 transition px-5 py-2.5 rounded-xl text-white text-sm"
               >
-
                 Send
-
               </button>
 
             </div>
@@ -369,6 +606,7 @@ const handleSuggestedQuestion = (question) => {
       </div>
 
     </div>
+
   );
 }
 
