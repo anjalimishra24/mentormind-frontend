@@ -6,6 +6,9 @@ import SignupPage from "../pages/SignupPage";
 import ChatPage from "../pages/ChatPage";
 import AnalyticsPage from "../pages/AnalyticsPage";
 import SettingsPage from "../pages/SettingsPage";
+import RuntimeIntelligence from "../pages/RuntimeIntelligence";
+
+
 
 import ProtectedRoute from "../components/layout/ProtectedRoute";
 
@@ -33,6 +36,7 @@ function AppRoutes() {
           path="/signup"
           element={<SignupPage />}
         />
+
 
 
 
@@ -67,6 +71,13 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
+
+        <Route path="/analytics" element={<AnalyticsPage />} />
+
+        <Route path="/runtime" element={<RuntimeIntelligence />} />
+
+        <Route path="/settings" element={<SettingsPage />} />
+
 
       </Routes>
 
